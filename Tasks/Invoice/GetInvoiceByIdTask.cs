@@ -3,9 +3,9 @@ using Npgsql;
 public partial class CCMRepository
 {
     /// <summary>
-    /// Fetch a specific invoice line item by its ID.
+    /// Fetch all line items for a specific invoice by FacturaFinal.
     /// </summary>
-    public async Task<Factura?> GetInvoiceByIdAsync(Guid idFac, CancellationToken cancellationToken = default)
+    public async Task<List<Factura>> GetInvoiceLinesAsync(string facturaFinal, CancellationToken cancellationToken = default)
     {
         const string sql = @"
         SELECT 
@@ -30,26 +30,26 @@ public partial class CCMRepository
             ""Vendedor"",
             archivo
         FROM ccmbi.""Facturas""
-        WHERE id_fac = @idFac
-        LIMIT 1;
+        WHERE ""FacturaFinal"" = @facturaFinal
+        ORDER BY ""Codigo"";
     ";
+
+        var lines = new List<Factura>();
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(cancellationToken);
 
         await using var cmd = new NpgsqlCommand(sql, conn);
-        cmd.Parameters.AddWithValue("idFac", idFac);
+        cmd.Parameters.AddWithValue("facturaFinal", facturaFinal);
 
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
 
-        if (!await reader.ReadAsync(cancellationToken))
+        while (await reader.ReadAsync(cancellationToken))
         {
-            Console.Error.WriteLine($"[MCP-DEBUG] No invoice found with ID: {idFac}");
-            return null;
+            lines.Add(ReadFactura(reader));
         }
 
-        var factura = ReadFactura(reader);
-        Console.Error.WriteLine($"[MCP-DEBUG] Found invoice: {factura.IdentificadorFactura}");
-        return factura;
+        Console.Error.WriteLine($"[MCP-DEBUG] Found {lines.Count} line items for invoice: {facturaFinal}");
+        return lines;
     }
 }

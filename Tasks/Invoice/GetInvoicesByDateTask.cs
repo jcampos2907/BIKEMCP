@@ -3,38 +3,20 @@ using Npgsql;
 public partial class CCMRepository
 {
     /// <summary>
-    /// Fetch all invoice line items for a specific date.
+    /// Fetch all unique invoices for a specific date (grouped by FacturaFinal).
+    /// Returns summary data with totals.
     /// </summary>
-    public async Task<List<Factura>> GetInvoicesByDateAsync(DateOnly fecha, CancellationToken cancellationToken = default)
+    public async Task<List<InvoiceSummary>> GetInvoicesByDateAsync(DateOnly fecha, CancellationToken cancellationToken = default)
     {
         const string sql = @"
-        SELECT 
-            id_fac,
-            ""Fecha"",
-            ""Codigo"",
-            ""Parte"",
-            ""Descripcion"",
-            ""Detalle"",
-            ""Cantidad"",
-            ""Unidad"",
-            ""Factura"",
-            ""Caja"",
-            ""Cliente_ID"",
-            ""Total"",
-            ""FacturaFinal"",
-            ""IdentificadorFactura"",
-            tipo,
-            ""Descuento"",
-            zoho_id,
-            uploaded_at,
-            ""Vendedor"",
-            archivo
+        SELECT DISTINCT ""FacturaFinal"", SUM(""Total"") as total 
         FROM ccmbi.""Facturas""
         WHERE ""Fecha"" = @fecha
-        ORDER BY uploaded_at DESC;
+        GROUP BY ""FacturaFinal""
+        ORDER BY ""FacturaFinal"" DESC;
     ";
 
-        var facturas = new List<Factura>();
+        var invoices = new List<InvoiceSummary>();
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(cancellationToken);
@@ -46,49 +28,37 @@ public partial class CCMRepository
 
         while (await reader.ReadAsync(cancellationToken))
         {
-            facturas.Add(ReadFactura(reader));
+            invoices.Add(new InvoiceSummary
+            {
+                FacturaFinal = reader.IsDBNull(reader.GetOrdinal("FacturaFinal"))
+                    ? null
+                    : reader.GetString(reader.GetOrdinal("FacturaFinal")),
+                Total = reader.GetDecimal(reader.GetOrdinal("total"))
+            });
         }
 
-        Console.Error.WriteLine($"[MCP-DEBUG] Found {facturas.Count} invoice lines for date: {fecha}");
-        return facturas;
+        Console.Error.WriteLine($"[MCP-DEBUG] Found {invoices.Count} unique invoices for date: {fecha}");
+        return invoices;
     }
 
     /// <summary>
-    /// Fetch all invoice line items within a date range.
+    /// Fetch all unique invoices within a date range (grouped by FacturaFinal).
+    /// Returns summary data with totals.
     /// </summary>
-    public async Task<List<Factura>> GetInvoicesByDateRangeAsync(
+    public async Task<List<InvoiceSummary>> GetInvoicesByDateRangeAsync(
         DateOnly startDate,
         DateOnly endDate,
         CancellationToken cancellationToken = default)
     {
         const string sql = @"
-        SELECT 
-            id_fac,
-            ""Fecha"",
-            ""Codigo"",
-            ""Parte"",
-            ""Descripcion"",
-            ""Detalle"",
-            ""Cantidad"",
-            ""Unidad"",
-            ""Factura"",
-            ""Caja"",
-            ""Cliente_ID"",
-            ""Total"",
-            ""FacturaFinal"",
-            ""IdentificadorFactura"",
-            tipo,
-            ""Descuento"",
-            zoho_id,
-            uploaded_at,
-            ""Vendedor"",
-            archivo
+        SELECT DISTINCT ""FacturaFinal"", SUM(""Total"") as total 
         FROM ccmbi.""Facturas""
         WHERE ""Fecha"" BETWEEN @startDate AND @endDate
-        ORDER BY ""Fecha"" DESC, uploaded_at DESC;
+        GROUP BY ""FacturaFinal""
+        ORDER BY ""FacturaFinal"" DESC;
     ";
 
-        var facturas = new List<Factura>();
+        var invoices = new List<InvoiceSummary>();
 
         await using var conn = CreateConnection();
         await conn.OpenAsync(cancellationToken);
@@ -101,10 +71,16 @@ public partial class CCMRepository
 
         while (await reader.ReadAsync(cancellationToken))
         {
-            facturas.Add(ReadFactura(reader));
+            invoices.Add(new InvoiceSummary
+            {
+                FacturaFinal = reader.IsDBNull(reader.GetOrdinal("FacturaFinal"))
+                    ? null
+                    : reader.GetString(reader.GetOrdinal("FacturaFinal")),
+                Total = reader.GetDecimal(reader.GetOrdinal("total"))
+            });
         }
 
-        Console.Error.WriteLine($"[MCP-DEBUG] Found {facturas.Count} invoice lines between {startDate} and {endDate}");
-        return facturas;
+        Console.Error.WriteLine($"[MCP-DEBUG] Found {invoices.Count} unique invoices between {startDate} and {endDate}");
+        return invoices;
     }
 }

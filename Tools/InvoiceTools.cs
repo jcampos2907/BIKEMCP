@@ -40,7 +40,7 @@ public static class InvoiceTools
     }
 
     [McpServerTool]
-    [Description("Fetch all invoice line items for a specific client ID.")]
+    [Description("Fetch all unique invoices for a specific client. Returns invoice summaries with totals.")]
     public static async Task<object> GetInvoicesByClient(
         CCMRepository repo,
         [Description("Client ID to search for.")] string clientId)
@@ -73,49 +73,32 @@ public static class InvoiceTools
     }
 
     [McpServerTool]
-    [Description("Fetch a specific invoice line item by its UUID.")]
-    public static async Task<object> GetInvoiceById(
+    [Description("Fetch all line items for a specific invoice by its FacturaFinal.")]
+    public static async Task<object> GetInvoiceLines(
         CCMRepository repo,
-        [Description("UUID of the invoice line item (format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).")] string idFac)
+        [Description("FacturaFinal of the invoice.")] string facturaFinal)
     {
         try
         {
-            if (!Guid.TryParse(idFac, out var guid))
-            {
-                return new
-                {
-                    found = false,
-                    error = "Invalid UUID format. Expected format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                };
-            }
-
-            var invoice = await repo.GetInvoiceByIdAsync(guid);
-
-            if (invoice is null)
-            {
-                return new
-                {
-                    found = false,
-                    idFac,
-                    message = "No invoice found with this ID."
-                };
-            }
+            var lines = await repo.GetInvoiceLinesAsync(facturaFinal);
 
             return new
             {
-                found = true,
-                invoice
+                found = lines.Count > 0,
+                count = lines.Count,
+                facturaFinal,
+                lines
             };
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("[MCP-ERROR] Exception in GetInvoiceById");
+            Console.Error.WriteLine("[MCP-ERROR] Exception in GetInvoiceLines");
             Console.Error.WriteLine(ex.ToString());
 
             return new
             {
                 error = true,
-                message = "Exception in GetInvoiceById.",
+                message = "Exception in GetInvoiceLines.",
                 exceptionType = ex.GetType().FullName,
                 exceptionMessage = ex.Message
             };
@@ -123,7 +106,7 @@ public static class InvoiceTools
     }
 
     [McpServerTool]
-    [Description("Fetch all invoice line items for a specific date.")]
+    [Description("Fetch all unique invoices for a specific date. Returns invoice summaries with totals.")]
     public static async Task<object> GetInvoicesByDate(
         CCMRepository repo,
         [Description("Date to search for (format: YYYY-MM-DD, e.g., 2024-03-15).")] string date)
@@ -165,7 +148,7 @@ public static class InvoiceTools
     }
 
     [McpServerTool]
-    [Description("Fetch all invoice line items within a date range.")]
+    [Description("Fetch all unique invoices within a date range. Returns invoice summaries with totals.")]
     public static async Task<object> GetInvoicesByDateRange(
         CCMRepository repo,
         [Description("Start date (format: YYYY-MM-DD, e.g., 2024-03-01).")] string startDate,
