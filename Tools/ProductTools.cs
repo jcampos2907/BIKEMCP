@@ -9,7 +9,7 @@ public static class ProductTools
     [McpServerTool]
     [Description("Fetch a single product by its SKU.")]
     public static async Task<object> GetProductBySku(
-        ProductRepository repo,
+        CCMRepository repo,
         [Description("SKU of the product to retrieve.")] string sku)
     {
         try

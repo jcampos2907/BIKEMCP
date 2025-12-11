@@ -14,7 +14,7 @@ builder.Services.AddMcpServer()
     .WithToolsFromAssembly();
 
 
-builder.Services.AddSingleton<ProductRepository>();
+builder.Services.AddSingleton<CCMRepository>();
 
 var app = builder.Build();
 
